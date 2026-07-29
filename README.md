@@ -8,8 +8,10 @@ colour LED feedback on the pads themselves.
 
 ![The SmartPad Deck window: a virtual deck mirroring the hardware, with the pad editor open](docs/images/screenshot-deck.png)
 
+![A Midiplus SmartPAD with its 8×8 grid lit in several colours](docs/images/smartpad-hardware.jpg)
+
 *The app mirrors your hardware: 8 knobs on top, 8 banks down the left, the 8×8 grid in the
-middle. Pad colours match what the physical LEDs are showing.*
+middle — and the colour you pick for a pad is the colour its LED actually lights up.*
 
 I built this because I went looking for exactly this project and could not find it. If you own
 a SmartPAD (or a similar Midiplus grid controller) and want a DIY stream deck instead of a
@@ -101,8 +103,6 @@ Your mappings are stored in `%APPDATA%\com.smartpaddeck.app\config.json`, create
 with one example binding.
 
 ## Hardware protocol
-
-![A Midiplus SmartPAD with its 8×8 grid lit in several colours](docs/images/smartpad-hardware.jpg)
 
 The SmartPAD manual documents the note ranges and nothing else — no LED addressing, no bank
 behaviour. Everything this app relies on was captured from the device with the two probe tools
