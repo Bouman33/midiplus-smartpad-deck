@@ -95,7 +95,7 @@ npm run tauri build   # release build
 
 The release build produces:
 
-- `src-tauri/target/release/bundle/nsis/SmartPad Deck_0.1.0_x64-setup.exe` — installer
+- `src-tauri/target/release/bundle/nsis/SmartPad Deck_0.2.0_x64-setup.exe` — installer
 - `src-tauri/target/release/smartpad-deck.exe` — portable executable
 
 > If a previous build is still running, quit it from the tray first — the running `.exe` locks

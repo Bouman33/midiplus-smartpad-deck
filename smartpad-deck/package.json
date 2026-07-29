@@ -1,7 +1,7 @@
 {
   "name": "smartpad-deck",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn a Midiplus SmartPAD MIDI controller into a Stream Deck on Windows",
   "license": "GPL-3.0-only",
   "author": "Bouman33",

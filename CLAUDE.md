@@ -148,7 +148,7 @@ smartpad/
 cd smartpad-deck && npm run tauri dev
 # Build release + installeur NSIS :
 cd smartpad-deck && npm run tauri build
-#   → smartpad-deck/src-tauri/target/release/bundle/nsis/SmartPad Deck_0.1.0_x64-setup.exe
+#   → smartpad-deck/src-tauri/target/release/bundle/nsis/SmartPad Deck_<version>_x64-setup.exe
 #   → smartpad-deck/src-tauri/target/release/smartpad-deck.exe  (portable)
 # Outils de test :
 cd midi-probe && cargo run -- 60      # capture 60 s des messages MIDI IN

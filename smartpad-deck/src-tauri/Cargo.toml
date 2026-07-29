@@ -1,6 +1,6 @@
 [package]
 name = "smartpad-deck"
-version = "0.1.0"
+version = "0.2.0"
 description = "Turn a Midiplus SmartPAD MIDI controller into a Stream Deck on Windows"
 authors = ["Bouman33"]
 edition = "2021"
