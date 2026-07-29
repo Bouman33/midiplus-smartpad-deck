@@ -1,0 +1,12 @@
+[package]
+name = "midi-probe"
+version = "0.1.0"
+description = "Capture and decode everything a Midiplus SmartPAD sends over MIDI IN"
+authors = ["Bouman33"]
+edition = "2021"
+license = "GPL-3.0-only"
+repository = "https://github.com/Bouman33/midiplus-smartpad-deck"
+publish = false
+
+[dependencies]
+midir = "0.10"

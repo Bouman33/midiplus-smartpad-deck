@@ -1,0 +1,12 @@
+[package]
+name = "led-probe"
+version = "0.1.0"
+description = "Light up the Midiplus SmartPAD grid to verify LED addressing and colours"
+authors = ["Bouman33"]
+edition = "2021"
+license = "GPL-3.0-only"
+repository = "https://github.com/Bouman33/midiplus-smartpad-deck"
+publish = false
+
+[dependencies]
+midir = "0.10"

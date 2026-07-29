@@ -1,0 +1,34 @@
+# --- Rust build artifacts (~13.5 GB across the three crates) ---
+target/
+
+# --- Node ---
+node_modules/
+dist/
+dist-ssr/
+
+# --- Tauri generated ---
+src-tauri/gen/schemas/
+
+# --- Local tooling / machine-specific config ---
+.claude/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# --- Logs (midi-probe/capture.log is intentionally tracked, see below) ---
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# --- Misc ---
+*.local
+.DS_Store
+Thumbs.db
+*.suo
+*.sw?
+
+# Unprocessed camera originals (EXIF/GPS) — only the stripped copy in
+# docs/images/ is published.
+IMG*.jpg

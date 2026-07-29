@@ -1,0 +1,192 @@
+=== Ports d'entrée MIDI détectés ===
+  [0] SmartPAD
+
+Connexion au port [0] : SmartPAD
+Écoute pendant 60 s — actionne TOUS les pads et tourne TOUS les knobs !
+
+     t(ms)  brut (hex)      type                          détail
+------------------------------------------------------------------------------
+      4065  B0 20 7F        Control Change (ch1)          cc=32 valeur=127
+      4426  B0 21 7F        Control Change (ch1)          cc=33 valeur=127
+      4744  B0 22 7F        Control Change (ch1)          cc=34 valeur=127
+      5139  B0 23 7F        Control Change (ch1)          cc=35 valeur=127
+      5472  B0 24 7F        Control Change (ch1)          cc=36 valeur=127
+      5860  B0 25 7F        Control Change (ch1)          cc=37 valeur=127
+      6227  B0 26 7F        Control Change (ch1)          cc=38 valeur=127
+      6553  B0 27 7F        Control Change (ch1)          cc=39 valeur=127
+      7106  B0 21 5A        Control Change (ch1)          cc=33 valeur=90
+      7479  B0 21 4E        Control Change (ch1)          cc=33 valeur=78
+      8084  B0 21 7F        Control Change (ch1)          cc=33 valeur=127
+      9977  B0 10 7F        Control Change (ch1)          cc=16 valeur=127
+     10293  B0 11 7F        Control Change (ch1)          cc=17 valeur=127
+     10914  B0 13 7F        Control Change (ch1)          cc=19 valeur=127
+     11505  B0 12 7F        Control Change (ch1)          cc=18 valeur=127
+     12110  B0 14 7F        Control Change (ch1)          cc=20 valeur=127
+     12487  B0 15 7F        Control Change (ch1)          cc=21 valeur=127
+     12848  B0 16 7F        Control Change (ch1)          cc=22 valeur=127
+     13234  B0 17 7F        Control Change (ch1)          cc=23 valeur=127
+     14695  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     14999  B0 01 7F        Control Change (ch1)          cc=1 valeur=127
+     15334  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     15674  B0 03 7F        Control Change (ch1)          cc=3 valeur=127
+     16039  B0 04 7F        Control Change (ch1)          cc=4 valeur=127
+     16411  B0 05 7F        Control Change (ch1)          cc=5 valeur=127
+     16732  B0 06 7F        Control Change (ch1)          cc=6 valeur=127
+     17083  B0 07 7F        Control Change (ch1)          cc=7 valeur=127
+     29688  D4 00           Aftertouch canal (ch5)        pression=0
+     31135  91 30 7F        Note On (ch2)                 note=48 velocité=127
+     31397  81 30 00        Note Off  (ch2)               note=48 velocité=0
+     31639  91 2C 7F        Note On (ch2)                 note=44 velocité=127
+     31884  81 2C 00        Note Off  (ch2)               note=44 velocité=0
+     32701  92 46 7F        Note On (ch3)                 note=70 velocité=127
+     32905  82 46 00        Note Off  (ch3)               note=70 velocité=0
+     33260  92 36 7F        Note On (ch3)                 note=54 velocité=127
+     33452  82 36 00        Note Off  (ch3)               note=54 velocité=0
+     33615  92 35 7F        Note On (ch3)                 note=53 velocité=127
+     33809  82 35 00        Note Off  (ch3)               note=53 velocité=0
+     34001  92 45 7F        Note On (ch3)                 note=69 velocité=127
+     34117  82 45 00        Note Off  (ch3)               note=69 velocité=0
+     34308  92 25 7F        Note On (ch3)                 note=37 velocité=127
+     34582  82 25 00        Note Off  (ch3)               note=37 velocité=0
+     36589  90 65 7F        Note On (ch1)                 note=101 velocité=127
+     36820  80 65 00        Note Off  (ch1)               note=101 velocité=0
+     37343  90 07 7F        Note On (ch1)                 note=7 velocité=127
+     37585  80 07 00        Note Off  (ch1)               note=7 velocité=0
+     51499  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51531  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51552  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51569  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51586  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51603  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51619  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51642  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51776  B0 00 7F        Control Change (ch1)          cc=0 valeur=127
+     51976  B0 00 7E        Control Change (ch1)          cc=0 valeur=126
+     52034  B0 00 7D        Control Change (ch1)          cc=0 valeur=125
+     52066  B0 00 7C        Control Change (ch1)          cc=0 valeur=124
+     52086  B0 00 72        Control Change (ch1)          cc=0 valeur=114
+     52103  B0 00 68        Control Change (ch1)          cc=0 valeur=104
+     52119  B0 00 5E        Control Change (ch1)          cc=0 valeur=94
+     52139  B0 00 54        Control Change (ch1)          cc=0 valeur=84
+     52186  B0 00 53        Control Change (ch1)          cc=0 valeur=83
+     52231  B0 00 52        Control Change (ch1)          cc=0 valeur=82
+     52252  B0 00 48        Control Change (ch1)          cc=0 valeur=72
+     52266  B0 00 3E        Control Change (ch1)          cc=0 valeur=62
+     52280  B0 00 34        Control Change (ch1)          cc=0 valeur=52
+     52291  B0 00 2A        Control Change (ch1)          cc=0 valeur=42
+     52304  B0 00 20        Control Change (ch1)          cc=0 valeur=32
+     52324  B0 00 16        Control Change (ch1)          cc=0 valeur=22
+     52740  B0 00 17        Control Change (ch1)          cc=0 valeur=23
+     52774  B0 00 18        Control Change (ch1)          cc=0 valeur=24
+     52802  B0 00 19        Control Change (ch1)          cc=0 valeur=25
+     52829  B0 00 1A        Control Change (ch1)          cc=0 valeur=26
+     52852  B0 00 1B        Control Change (ch1)          cc=0 valeur=27
+     52884  B0 00 1C        Control Change (ch1)          cc=0 valeur=28
+     52921  B0 00 1D        Control Change (ch1)          cc=0 valeur=29
+     52983  B0 00 1E        Control Change (ch1)          cc=0 valeur=30
+     53051  B0 00 1F        Control Change (ch1)          cc=0 valeur=31
+     53074  B0 00 20        Control Change (ch1)          cc=0 valeur=32
+     54552  B0 01 7E        Control Change (ch1)          cc=1 valeur=126
+     54589  B0 01 7D        Control Change (ch1)          cc=1 valeur=125
+     54615  B0 01 7C        Control Change (ch1)          cc=1 valeur=124
+     54639  B0 01 7B        Control Change (ch1)          cc=1 valeur=123
+     54664  B0 01 7A        Control Change (ch1)          cc=1 valeur=122
+     54712  B0 01 79        Control Change (ch1)          cc=1 valeur=121
+     54920  B0 01 78        Control Change (ch1)          cc=1 valeur=120
+     55295  B0 01 79        Control Change (ch1)          cc=1 valeur=121
+     55328  B0 01 7A        Control Change (ch1)          cc=1 valeur=122
+     55360  B0 01 7B        Control Change (ch1)          cc=1 valeur=123
+     55391  B0 01 7C        Control Change (ch1)          cc=1 valeur=124
+     55417  B0 01 7D        Control Change (ch1)          cc=1 valeur=125
+     55441  B0 01 7E        Control Change (ch1)          cc=1 valeur=126
+     55465  B0 01 7F        Control Change (ch1)          cc=1 valeur=127
+     55525  B0 01 7F        Control Change (ch1)          cc=1 valeur=127
+     55697  B0 01 7E        Control Change (ch1)          cc=1 valeur=126
+     55723  B0 01 7D        Control Change (ch1)          cc=1 valeur=125
+     55745  B0 01 7C        Control Change (ch1)          cc=1 valeur=124
+     55768  B0 01 7B        Control Change (ch1)          cc=1 valeur=123
+     55790  B0 01 7A        Control Change (ch1)          cc=1 valeur=122
+     55811  B0 01 79        Control Change (ch1)          cc=1 valeur=121
+     55832  B0 01 78        Control Change (ch1)          cc=1 valeur=120
+     55863  B0 01 77        Control Change (ch1)          cc=1 valeur=119
+     55910  B0 01 76        Control Change (ch1)          cc=1 valeur=118
+     57151  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57232  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57274  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57337  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57395  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57437  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57475  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57514  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57556  B0 02 7F        Control Change (ch1)          cc=2 valeur=127
+     57744  B0 02 7E        Control Change (ch1)          cc=2 valeur=126
+     57781  B0 02 7D        Control Change (ch1)          cc=2 valeur=125
+     57806  B0 02 7C        Control Change (ch1)          cc=2 valeur=124
+     57827  B0 02 7B        Control Change (ch1)          cc=2 valeur=123
+     57842  B0 02 71        Control Change (ch1)          cc=2 valeur=113
+     57859  B0 02 67        Control Change (ch1)          cc=2 valeur=103
+     57879  B0 02 5D        Control Change (ch1)          cc=2 valeur=93
+     57905  B0 02 5C        Control Change (ch1)          cc=2 valeur=92
+     57937  B0 02 5B        Control Change (ch1)          cc=2 valeur=91
+     59196  B0 03 7F        Control Change (ch1)          cc=3 valeur=127
+     59238  B0 03 7F        Control Change (ch1)          cc=3 valeur=127
+     59264  B0 03 7F        Control Change (ch1)          cc=3 valeur=127
+     59285  B0 03 7F        Control Change (ch1)          cc=3 valeur=127
+     59305  B0 03 7F        Control Change (ch1)          cc=3 valeur=127
+     59326  B0 03 7F        Control Change (ch1)          cc=3 valeur=127
+     59379  B0 03 7F        Control Change (ch1)          cc=3 valeur=127
+     59748  B0 03 7E        Control Change (ch1)          cc=3 valeur=126
+     59774  B0 03 7D        Control Change (ch1)          cc=3 valeur=125
+     59795  B0 03 7C        Control Change (ch1)          cc=3 valeur=124
+     59817  B0 03 7B        Control Change (ch1)          cc=3 valeur=123
+     59845  B0 03 7A        Control Change (ch1)          cc=3 valeur=122
+     59873  B0 03 79        Control Change (ch1)          cc=3 valeur=121
+     59908  B0 03 78        Control Change (ch1)          cc=3 valeur=120
+     59971  B0 03 77        Control Change (ch1)          cc=3 valeur=119
+
+=== RÉCAPITULATIF — codes uniques captés (data2 ignoré) ===
+statut+d1     type                          occurrences
+------------------------------------------------------------
+80 07         Note Off  (ch1)               1
+80 65         Note Off  (ch1)               1
+81 2C         Note Off  (ch2)               1
+81 30         Note Off  (ch2)               1
+82 25         Note Off  (ch3)               1
+82 35         Note Off  (ch3)               1
+82 36         Note Off  (ch3)               1
+82 45         Note Off  (ch3)               1
+82 46         Note Off  (ch3)               1
+90 07         Note On (ch1)                 1
+90 65         Note On (ch1)                 1
+91 2C         Note On (ch2)                 1
+91 30         Note On (ch2)                 1
+92 25         Note On (ch3)                 1
+92 35         Note On (ch3)                 1
+92 36         Note On (ch3)                 1
+92 45         Note On (ch3)                 1
+92 46         Note On (ch3)                 1
+B0 00         Control Change (ch1)          35
+B0 01         Control Change (ch1)          25
+B0 02         Control Change (ch1)          19
+B0 03         Control Change (ch1)          16
+B0 04         Control Change (ch1)          1
+B0 05         Control Change (ch1)          1
+B0 06         Control Change (ch1)          1
+B0 07         Control Change (ch1)          1
+B0 10         Control Change (ch1)          1
+B0 11         Control Change (ch1)          1
+B0 12         Control Change (ch1)          1
+B0 13         Control Change (ch1)          1
+B0 14         Control Change (ch1)          1
+B0 15         Control Change (ch1)          1
+B0 16         Control Change (ch1)          1
+B0 17         Control Change (ch1)          1
+B0 20         Control Change (ch1)          1
+B0 21         Control Change (ch1)          4
+B0 22         Control Change (ch1)          1
+B0 23         Control Change (ch1)          1
+B0 24         Control Change (ch1)          1
+B0 25         Control Change (ch1)          1
+B0 26         Control Change (ch1)          1
+B0 27         Control Change (ch1)          1
+D4 00         Aftertouch canal (ch5)        1

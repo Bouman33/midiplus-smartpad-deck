@@ -1,0 +1,62 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Most issues with MIDI hardware come down to
+        *what the device actually sends*, so the MIDI trace below is by far the most useful
+        thing you can provide.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+
+  - type: input
+    id: controller
+    attributes:
+      label: Controller model
+      description: Exact model. SmartPad Deck targets the Midiplus SmartPAD, but reports from similar grid controllers are welcome.
+      placeholder: Midiplus SmartPAD
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Run `winver` if unsure.
+      placeholder: Windows 11 Pro 24H2 (build 26100)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: SmartPad Deck version
+      description: Installed release, or the commit you built from.
+      placeholder: v0.1.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: midi-trace
+    attributes:
+      label: MIDI trace
+      description: |
+        Run `cd midi-probe && cargo run -- 20`, reproduce the problem while it records, and paste
+        the output here. The in-app **Monitor** tab shows the same data if you prefer.
+      render: text
+
+  - type: checkboxes
+    id: exclusive-port
+    attributes:
+      label: Checks
+      options:
+        - label: No other application (Bome MIDI Translator, a DAW, a second copy of this app) was holding the MIDI port — Windows makes it exclusive.
+        - label: The controller was in **Clip** mode (this app does not use Mode 1 / Mode 2 / Set).
