@@ -6,7 +6,10 @@ Map the 8×8 pad grid and the 8 knobs to real Windows actions — keyboard short
 apps, opening URLs and folders, per-application volume, media keys, microphone toggle — with
 colour LED feedback on the pads themselves.
 
-![A Midiplus SmartPAD with its 8×8 grid lit in several colours](docs/images/smartpad-hardware.jpg)
+![The SmartPad Deck window: a virtual deck mirroring the hardware, with the pad editor open](docs/images/screenshot-deck.png)
+
+*The app mirrors your hardware: 8 knobs on top, 8 banks down the left, the 8×8 grid in the
+middle. Pad colours match what the physical LEDs are showing.*
 
 I built this because I went looking for exactly this project and could not find it. If you own
 a SmartPAD (or a similar Midiplus grid controller) and want a DIY stream deck instead of a
@@ -32,6 +35,8 @@ generic MIDI translator, this is for you. Even if you own different hardware, th
 | Volume up / down / mute | System output volume |
 | Microphone on/off | Toggles the capture device mute via Core Audio |
 | Media play/pause, next, previous | Standard media keys |
+
+![The pad editor with the action dropdown open, listing every available pad action](docs/images/screenshot-pad-actions.png)
 
 ### Knob actions
 
@@ -97,6 +102,8 @@ with one example binding.
 
 ## Hardware protocol
 
+![A Midiplus SmartPAD with its 8×8 grid lit in several colours](docs/images/smartpad-hardware.jpg)
+
 The SmartPAD manual documents the note ranges and nothing else — no LED addressing, no bank
 behaviour. Everything this app relies on was captured from the device with the two probe tools
 in this repository. The full write-up is in **[docs/hardware.md](docs/hardware.md)**; the short
@@ -134,6 +141,9 @@ the repository as the evidence behind the notes above.
 - The app uses **Clip** mode only. Mode 1, Mode 2 and Set are shown in the UI for reference.
 - `tauri.conf.json` currently sets `csp: null` with `withGlobalTauri: true`. The webview only
   ever loads local content, but this is looser than it needs to be and is worth tightening.
+- **The user interface is in French only** — as you can see in the screenshots above. The
+  layout mirrors the hardware closely enough to be usable regardless, but it is not localised.
+  Pull requests adding internationalisation are welcome.
 - Releases are **not code-signed**, so Windows SmartScreen will warn on first run.
 - The application icon is still the default Tauri one.
 
