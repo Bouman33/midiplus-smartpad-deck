@@ -11,11 +11,33 @@ LED couleur** sur les pads. Remplace « Bome MIDI Translator » (interface jugé
   avec **icône dans le tray**. Binaire léger, un seul `.exe`.
 - Environnement : Rust 1.95, Node 24, WebView2 présent. Windows 11.
 
+## Projet public (depuis le 29/07/2026)
+- Dépôt : **https://github.com/Bouman33/midiplus-smartpad-deck**, public, licence **GPL-3.0-only**.
+- Identité git **locale au dépôt** (`180268323+Bouman33@users.noreply.github.com`) — la config
+  git globale de la machine est volontairement vide, ne pas la remplir.
+- **Public = anglais, interne = français.** `README.md` et `docs/hardware.md` sont en anglais
+  (c'est ce que lira la communauté) ; `CLAUDE.md` et `docs/knobs-mode-relatif.md` restent en
+  français comme notes de développement. Garder cette séparation en ajoutant de la doc.
+- **CI** : `.github/workflows/build.yml` (app + probes sur `windows-latest`) à chaque push, et
+  `release.yml` qui publie l'installeur NSIS en release **brouillon** sur un tag `v*`.
+  → Toute évolution du build local doit être répercutée dans ces workflows.
+- ⚠️ **Ne jamais versionner** `target/`, `node_modules/`, `dist/`, `src-tauri/gen/schemas/`,
+  `.claude/` : ~13,5 Go, couverts par le `.gitignore` racine. `midi-probe/capture.log` est en
+  revanche **volontairement versionné** (preuve des specs matériel).
+- ⚠️ **Photos du matériel** : les fichiers `IMG*.jpg` sont gitignorés car les originaux
+  contiennent des **métadonnées EXIF (GPS, modèle du téléphone)**. Seule une copie réencodée
+  sans EXIF va dans `docs/images/`.
+
 ## Structure du dépôt
 ```
 smartpad/
-├── CLAUDE.md            # ce fichier
+├── CLAUDE.md            # ce fichier (notes de dev, français)
+├── README.md            # vitrine publique (anglais)
+├── LICENSE              # GPL-3.0
+├── .github/             # CI build + release, template d'issue
 ├── docs/
+│   ├── hardware.md            # specs MIDI rétro-ingéniées (anglais, public)
+│   ├── images/                # illustrations du README (sans EXIF)
 │   └── knobs-mode-relatif.md  # limite du mode relatif (course finie des potards) + pistes
 ├── midi-probe/          # outil de test isolé : capture MIDI IN (cargo run -- <secondes>)
 ├── led-probe/           # outil de test isolé : test LED / MIDI OUT (cargo run -- <maintien_s>)
