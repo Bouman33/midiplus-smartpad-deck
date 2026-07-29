@@ -145,7 +145,6 @@ the repository as the evidence behind the notes above.
   layout mirrors the hardware closely enough to be usable regardless, but it is not localised.
   Pull requests adding internationalisation are welcome.
 - Releases are **not code-signed**, so Windows SmartScreen will warn on first run.
-- The application icon is still the default Tauri one.
 
 ## Roadmap
 
