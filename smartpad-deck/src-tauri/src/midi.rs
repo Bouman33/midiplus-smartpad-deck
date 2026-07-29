@@ -20,10 +20,10 @@ pub const EVENT_ACTION_FIRED: &str = "action-fired";
 /// Notification d'action déclenchée, envoyée au frontend.
 #[derive(Clone, serde::Serialize)]
 pub struct ActionFired {
-    /// Libellé du binding déclenché.
+    /// Libellé du binding déclenché (saisi par l'utilisateur : jamais traduit).
     pub label: String,
-    /// Résultat lisible (ce qui a été fait, ou le message d'erreur).
-    pub result: String,
+    /// Résultat : code i18n + paramètres, traduits par le frontend.
+    pub result: crate::msg::Msg,
     /// `true` si l'exécution a réussi.
     pub ok: bool,
 }
@@ -35,7 +35,10 @@ pub struct MidiEvent {
     pub timestamp_ms: u64,
     /// Octets bruts en hexadécimal, ex. "92 24 7F".
     pub raw: String,
-    /// Type décodé lisible, ex. "Note On", "Control Change".
+    /// Type décodé, sous forme de **code stable** : `"note_on"`,
+    /// `"control_change"`… Le frontend s'en sert à la fois pour sa logique
+    /// (détection des pads et des knobs) et pour l'affichage traduit du
+    /// moniteur, via les clés `midi.*` du catalogue.
     pub kind: String,
     /// Canal MIDI 1..16 (None pour les messages système).
     pub channel: Option<u8>,
@@ -78,7 +81,7 @@ pub fn start_listening(
     let ports = midi_in.ports();
     let port = ports
         .get(port_index)
-        .ok_or_else(|| format!("Port MIDI n°{} introuvable.", port_index))?;
+        .ok_or_else(|| "error.port_not_found".to_string())?;
     let name = midi_in.port_name(port).map_err(|e| e.to_string())?;
 
     let conn = midi_in
@@ -105,7 +108,7 @@ pub fn start_listening(
                 for f in fired {
                     let (ok, result) = match crate::actions::execute(&f.action, f.value, f.delta) {
                         Ok(msg) => (true, msg),
-                        Err(err) => (false, format!("Erreur : {err}")),
+                        Err(err) => (false, err),
                     };
                     let _ = app.emit(
                         EVENT_ACTION_FIRED,
@@ -137,7 +140,7 @@ fn parse(stamp: u64, msg: &[u8]) -> MidiEvent {
         return MidiEvent {
             timestamp_ms,
             raw,
-            kind: "<vide>".into(),
+            kind: "empty".into(),
             channel: None,
             data1: None,
             data2: None,
@@ -151,15 +154,15 @@ fn parse(stamp: u64, msg: &[u8]) -> MidiEvent {
     // Messages système (0xF0..0xFF) : pas de canal.
     if status >= 0xF0 {
         let kind = match status {
-            0xF0 => "SysEx (début)",
-            0xF7 => "SysEx (fin)",
-            0xF8 => "Clock",
-            0xFA => "Start",
-            0xFB => "Continue",
-            0xFC => "Stop",
-            0xFE => "Active Sensing",
-            0xFF => "Reset",
-            _ => "Système",
+            0xF0 => "sysex_start",
+            0xF7 => "sysex_end",
+            0xF8 => "clock",
+            0xFA => "start",
+            0xFB => "continue",
+            0xFC => "stop",
+            0xFE => "active_sensing",
+            0xFF => "reset",
+            _ => "system",
         };
         return MidiEvent {
             timestamp_ms,
@@ -173,20 +176,22 @@ fn parse(stamp: u64, msg: &[u8]) -> MidiEvent {
 
     let channel = Some((status & 0x0F) + 1); // 1..16
     let kind = match status & 0xF0 {
-        0x80 => "Note Off",
+        0x80 => "note_off",
         0x90 => {
+            // Une Note On de vélocité 0 vaut Note Off : distinguée pour le
+            // moniteur, mais ne doit pas déclencher un pad.
             if data2 == Some(0) {
-                "Note On=0 (=Off)"
+                "note_on_zero"
             } else {
-                "Note On"
+                "note_on"
             }
         }
-        0xA0 => "Aftertouch poly",
-        0xB0 => "Control Change",
-        0xC0 => "Program Change",
-        0xD0 => "Aftertouch canal",
-        0xE0 => "Pitch Bend",
-        _ => "<inconnu>",
+        0xA0 => "aftertouch_poly",
+        0xB0 => "control_change",
+        0xC0 => "program_change",
+        0xD0 => "aftertouch_channel",
+        0xE0 => "pitch_bend",
+        _ => "unknown",
     };
 
     MidiEvent {

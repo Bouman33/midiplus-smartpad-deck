@@ -7,6 +7,7 @@ mod engine;
 mod jog;
 mod led;
 mod midi;
+mod msg;
 mod volume;
 
 use std::path::PathBuf;
@@ -126,9 +127,66 @@ impl AppState {
     }
 }
 
-/// Entrée de menu du tray dont le libellé bascule selon l'état de connexion.
+/// Libellés du menu du tray, **traduits par le frontend** et transmis via la
+/// commande `set_tray_labels`.
+///
+/// Le backend ne connaît aucune langue : dupliquer un catalogue ici obligerait
+/// à traduire deux fois chaque chaîne. Le webview, lui, possède déjà le
+/// catalogue complet — il l'envoie donc au démarrage et à chaque changement de
+/// langue. `{port}` et `{error}` sont substitués côté Rust, qui seul les connaît.
+#[derive(Clone, serde::Deserialize)]
+struct TrayLabels {
+    connect: String,
+    disconnect: String,
+    refresh_leds: String,
+    show: String,
+    hide: String,
+    quit: String,
+    tooltip_connected: String,
+    tooltip_asleep: String,
+    tooltip_disconnected: String,
+    tooltip_error: String,
+}
+
+impl Default for TrayLabels {
+    /// Libellés utilisés tant que le webview n'a pas envoyé les siens (les
+    /// toutes premières millisecondes, ou si la fenêtre ne s'ouvre jamais).
+    /// En anglais, langue par défaut de l'application.
+    fn default() -> Self {
+        TrayLabels {
+            connect: "Connect the SmartPAD".into(),
+            disconnect: "Disconnect the SmartPAD".into(),
+            refresh_leds: "Refresh the LEDs".into(),
+            show: "Show".into(),
+            hide: "Hide".into(),
+            quit: "Quit".into(),
+            tooltip_connected: "SmartPad Deck — connected ({port})".into(),
+            tooltip_asleep: "SmartPad Deck — connected ({port}) · LEDs asleep".into(),
+            tooltip_disconnected: "SmartPad Deck — disconnected".into(),
+            tooltip_error: "SmartPad Deck — {error}".into(),
+        }
+    }
+}
+
+/// Entrées du menu du tray, conservées pour pouvoir en changer le texte.
 struct TrayHandles {
     connect_item: MenuItem<Wry>,
+    leds_item: MenuItem<Wry>,
+    show_item: MenuItem<Wry>,
+    hide_item: MenuItem<Wry>,
+    quit_item: MenuItem<Wry>,
+    /// Libellés courants, remplacés à chaque changement de langue.
+    labels: Mutex<TrayLabels>,
+}
+
+impl TrayHandles {
+    /// Copie des libellés courants (verrou relâché immédiatement).
+    fn labels(&self) -> TrayLabels {
+        self.labels
+            .lock()
+            .map(|l| l.clone())
+            .unwrap_or_else(|_| TrayLabels::default())
+    }
 }
 
 /// État de la connexion MIDI, renvoyé au frontend (commande + événement).
@@ -170,8 +228,7 @@ fn connect_midi(app: &tauri::AppHandle, port_index: Option<usize>) -> Result<Str
 
     let index = match port_index {
         Some(i) => i,
-        None => midi::find_smartpad_port()?
-            .ok_or_else(|| "SmartPAD introuvable — appareil branché ?".to_string())?,
+        None => midi::find_smartpad_port()?.ok_or_else(|| "error.device_not_found".to_string())?,
     };
 
     // Nouvelle connexion : la grille se rallume et le compte à rebours repart.
@@ -219,10 +276,11 @@ fn notify_connection(app: &tauri::AppHandle, error: Option<String>) {
     };
 
     if let Some(handles) = app.try_state::<TrayHandles>() {
+        let labels = handles.labels();
         let _ = handles.connect_item.set_text(if status.connected {
-            "Déconnecter le SmartPAD"
+            &labels.disconnect
         } else {
-            "Connecter le SmartPAD"
+            &labels.connect
         });
     }
     set_tray_tooltip(app, status.error.as_deref());
@@ -235,15 +293,19 @@ fn set_tray_tooltip(app: &tauri::AppHandle, error: Option<&str>) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
     };
+    let labels = app
+        .try_state::<TrayHandles>()
+        .map(|h| h.labels())
+        .unwrap_or_default();
     let state = app.state::<AppState>();
     let port = state.port_name.lock().ok().and_then(|g| g.clone());
     let tooltip = match (error, port) {
-        (Some(err), _) => format!("SmartPad Deck — {err}"),
+        (Some(err), _) => labels.tooltip_error.replace("{error}", err),
         (None, Some(port)) if state.leds_asleep.load(Ordering::Relaxed) => {
-            format!("SmartPad Deck — connecté ({port}) · LED en veille")
+            labels.tooltip_asleep.replace("{port}", &port)
         }
-        (None, Some(port)) => format!("SmartPad Deck — connecté ({port})"),
-        (None, None) => "SmartPad Deck — déconnecté".to_string(),
+        (None, Some(port)) => labels.tooltip_connected.replace("{port}", &port),
+        (None, None) => labels.tooltip_disconnected.clone(),
     };
     let _ = tray.set_tooltip(Some(tooltip));
 }
@@ -430,7 +492,31 @@ fn set_led(state: tauri::State<'_, AppState>, pad: u8, color: String) -> Result<
             return led::set_one(out, pad, &color);
         }
     }
-    Err("Sortie LED non connectée.".into())
+    Err("error.led_not_connected".into())
+}
+
+/// Reçoit du frontend les libellés du menu du tray, déjà traduits, et les
+/// applique. Appelée au démarrage puis à chaque changement de langue.
+#[tauri::command]
+fn set_tray_labels(app: tauri::AppHandle, labels: TrayLabels) -> Result<(), String> {
+    let Some(handles) = app.try_state::<TrayHandles>() else {
+        return Ok(()); // tray pas encore construit : rien à mettre à jour
+    };
+    if let Ok(mut guard) = handles.labels.lock() {
+        *guard = labels.clone();
+    }
+    let connected = app.state::<AppState>().is_connected();
+    let _ = handles.connect_item.set_text(if connected {
+        &labels.disconnect
+    } else {
+        &labels.connect
+    });
+    let _ = handles.leds_item.set_text(&labels.refresh_leds);
+    let _ = handles.show_item.set_text(&labels.show);
+    let _ = handles.hide_item.set_text(&labels.hide);
+    let _ = handles.quit_item.set_text(&labels.quit);
+    set_tray_tooltip(&app, None);
+    Ok(())
 }
 
 /// Affiche et met au premier plan la fenêtre principale.
@@ -475,31 +561,39 @@ pub fn run() {
             });
 
             // --- Icône dans le tray + menu ---
-            let connect_i = MenuItem::with_id(
+            // Libellés anglais par défaut : le webview enverra les siens,
+            // traduits, dès qu'il aura chargé (commande `set_tray_labels`).
+            let defaults = TrayLabels::default();
+            let connect_i =
+                MenuItem::with_id(app, "toggle-connect", &defaults.connect, true, None::<&str>)?;
+            let leds_i = MenuItem::with_id(
                 app,
-                "toggle-connect",
-                "Connecter le SmartPAD",
+                "refresh-leds",
+                &defaults.refresh_leds,
                 true,
                 None::<&str>,
             )?;
-            let leds_i =
-                MenuItem::with_id(app, "refresh-leds", "Rafraîchir les LED", true, None::<&str>)?;
-            let show_i = MenuItem::with_id(app, "show", "Afficher", true, None::<&str>)?;
-            let hide_i = MenuItem::with_id(app, "hide", "Masquer", true, None::<&str>)?;
-            let quit_i = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
+            let show_i = MenuItem::with_id(app, "show", &defaults.show, true, None::<&str>)?;
+            let hide_i = MenuItem::with_id(app, "hide", &defaults.hide, true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", &defaults.quit, true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
             let menu = Menu::with_items(
                 app,
                 &[&connect_i, &leds_i, &sep, &show_i, &hide_i, &sep, &quit_i],
             )?;
-            // Conservé pour pouvoir basculer le libellé selon l'état.
+            // Conservés pour pouvoir changer les libellés (état, langue).
             app.manage(TrayHandles {
                 connect_item: connect_i,
+                leds_item: leds_i,
+                show_item: show_i,
+                hide_item: hide_i,
+                quit_item: quit_i,
+                labels: Mutex::new(defaults.clone()),
             });
 
             TrayIconBuilder::with_id(TRAY_ID)
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("SmartPad Deck — déconnecté")
+                .tooltip(&defaults.tooltip_disconnected)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -564,6 +658,7 @@ pub fn run() {
             save_config,
             apply_leds,
             set_led,
+            set_tray_labels,
             list_audio_sessions
         ])
         .run(tauri::generate_context!())

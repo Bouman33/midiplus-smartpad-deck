@@ -60,6 +60,8 @@ generic MIDI translator, this is for you. Even if you own different hardware, th
 - **Start with Windows**, launching minimised.
 - **Auto-connect on launch**, with retries while Windows enumerates the device at boot.
 - **MIDI monitor tab** — a live hex dump, which is what you will want when reporting a bug.
+- **English and French interface**, picked automatically from your system language and
+  switchable at any time — see [Translating](#translating).
 
 ## Requirements
 
@@ -141,9 +143,6 @@ the repository as the evidence behind the notes above.
 - The app uses **Clip** mode only. Mode 1, Mode 2 and Set are shown in the UI for reference.
 - `tauri.conf.json` currently sets `csp: null` with `withGlobalTauri: true`. The webview only
   ever loads local content, but this is looser than it needs to be and is worth tightening.
-- **The user interface is in French only** — as you can see in the screenshots above. The
-  layout mirrors the hardware closely enough to be usable regardless, but it is not localised.
-  Pull requests adding internationalisation are welcome.
 - Releases are **not code-signed**, so Windows SmartScreen will warn on first run.
 
 ## Roadmap
@@ -154,6 +153,24 @@ the repository as the evidence behind the notes above.
   the current value, removing the finite-travel problem entirely.
 - Per-application mute, screen brightness over DDC/CI, left/right balance.
 - Scroll sensitivity and inversion settings, jog dead zone.
+- More languages — [see above](#translating), it is one file.
+
+## Translating
+
+The interface ships in English and French. Your system language is used on first run, and a
+selector in the control bar switches at any time — including the tray menu, without a restart.
+
+Adding a language takes one file and no build-system changes:
+
+1. Copy `smartpad-deck/src/locales/en.ts` to `<code>.ts` and translate the values. Keys must
+   stay identical; `{name}` and `{0}` placeholders must be kept.
+2. Register it in `smartpad-deck/src/i18n.ts` — add it to the `Locale` type, to `CATALOGUES`,
+   and to `LOCALES` (the entry that appears in the selector).
+
+There is a single catalogue for the whole application: the Rust backend never produces
+sentences, only stable codes (see `src-tauri/src/msg.rs`), and the tray menu receives its
+labels already translated from the webview. So translating that one file covers everything the
+user sees.
 
 ## Contributing
 

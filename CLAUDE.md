@@ -18,6 +18,25 @@ LED couleur** sur les pads. Remplace « Bome MIDI Translator » (interface jugé
 - **Public = anglais, interne = français.** `README.md` et `docs/hardware.md` sont en anglais
   (c'est ce que lira la communauté) ; `CLAUDE.md` et `docs/knobs-mode-relatif.md` restent en
   français comme notes de développement. Garder cette séparation en ajoutant de la doc.
+
+## Internationalisation (depuis le 29/07/2026)
+- **Un seul catalogue, côté frontend** : `smartpad-deck/src/locales/{en,fr}.ts` (191 clés),
+  moteur maison dans `src/i18n.ts` (pas de dépendance). Langue par défaut = **anglais**, avec
+  détection `navigator.language` et choix mémorisé dans le localStorage (`smartpad.locale`).
+- ⚠️ **Le backend Rust n'écrit plus aucune phrase.** Il renvoie des **codes** (`msg.rs`,
+  type `Msg { code, params }`) que le frontend traduit. En ajoutant une action ou une erreur
+  visible, renvoyer un code et l'ajouter **aux deux** catalogues — jamais un texte en dur.
+- ⚠️ **`MidiEvent.kind` est un code stable** (`note_on`, `control_change`…), pas un libellé.
+  La logique du frontend s'appuie dessus : ne pas le traduire côté Rust.
+- **Le menu du tray est construit en Rust mais traduit par le webview** : `main.ts` envoie les
+  libellés via la commande `set_tray_labels` au démarrage et à chaque changement de langue.
+  `{port}` et `{error}` sont substitués côté Rust. Les libellés par défaut de `TrayLabels`
+  (anglais) ne servent que le temps du chargement du webview.
+- Les **libellés saisis par l'utilisateur** (noms de pads/knobs dans `config.json`) sont des
+  **données** : jamais traduits.
+- Contrôle de cohérence : comparer les clés de `fr.ts` et `en.ts` (parité stricte) après toute
+  modification ; `t()` renvoie la clé telle quelle si elle manque, ce qui rend l'oubli visible
+  et laisse passer les erreurs système sans code i18n.
 - **CI** : `.github/workflows/build.yml` (app + probes sur `windows-latest`) à chaque push, et
   `release.yml` qui publie l'installeur NSIS en release **brouillon** sur un tag `v*`.
   → Toute évolution du build local doit être répercutée dans ces workflows.

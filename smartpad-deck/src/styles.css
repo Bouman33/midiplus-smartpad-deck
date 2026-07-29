@@ -111,6 +111,13 @@ input[type="number"] {
 select {
   min-width: 200px;
 }
+/* Sélecteur de langue : discret, il ne doit pas concurrencer la liste des ports. */
+.lang-select {
+  min-width: auto;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
 
 button {
   border: 1px solid var(--border);

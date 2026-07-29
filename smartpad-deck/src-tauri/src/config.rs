@@ -117,7 +117,10 @@ impl Config {
     pub fn seed() -> Self {
         Config {
             bindings: vec![Binding {
-                label: "Pad note 7 → Capture d'écran".into(),
+                // Libellé neutre : c'est une donnée utilisateur, jamais
+                // traduite ensuite. Le laisser dans une langue donnée
+                // l'imposerait à tous les nouveaux utilisateurs.
+                label: "Win+Shift+S".into(),
                 matcher: MidiMatcher {
                     kind: MatchKind::NoteOn,
                     channel: None,

@@ -62,6 +62,12 @@ fn for_each_session(mut f: impl FnMut(&IAudioSessionControl2, u32)) -> Result<()
     }
 }
 
+/// Erreur renvoyée quand l'application visée n'a aucune session dans le
+/// mélangeur. C'est le seul échec de ce module destiné à l'utilisateur : il
+/// porte donc un code i18n, que `actions.rs` complète avec le nom de l'app
+/// (voir `msg.rs`). Les autres erreurs sont des messages COM bruts.
+pub const ERR_APP_NOT_FOUND: &str = "error.app_not_in_mixer";
+
 /// Liste les applications actuellement présentes dans le mélangeur (noms d'exe).
 pub fn list_audio_sessions() -> Result<Vec<String>, String> {
     let mut set = std::collections::BTreeSet::new();
@@ -91,7 +97,7 @@ pub fn set_app_volume(app: &str, scalar: f32) -> Result<(), String> {
     if found {
         Ok(())
     } else {
-        Err(format!("Application « {app} » introuvable dans le mélangeur"))
+        Err(ERR_APP_NOT_FOUND.to_string())
     }
 }
 
@@ -112,5 +118,5 @@ pub fn adjust_app_volume(app: &str, delta: f32) -> Result<f32, String> {
             }
         }
     })?;
-    result.ok_or_else(|| format!("Application « {app} » introuvable dans le mélangeur"))
+    result.ok_or_else(|| ERR_APP_NOT_FOUND.to_string())
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -8,31 +8,41 @@
     <script type="module" src="/src/main.ts" defer></script>
   </head>
 
+  <!--
+    Textes traduits au chargement : `data-i18n` remplit le contenu,
+    `data-i18n-title` l'infobulle, `data-i18n-placeholder` le placeholder.
+    Voir src/i18n.ts (applyDom). Le contenu écrit ici est celui de la langue
+    par défaut (anglais) et sert de repli si une clé venait à manquer.
+  -->
   <body>
     <main class="app">
       <header class="topbar">
         <h1>SmartPad Deck</h1>
         <nav class="tabs">
-          <button class="tab tab--active" data-tab="config">Configuration</button>
-          <button class="tab" data-tab="monitor">Moniteur</button>
+          <button class="tab tab--active" data-tab="config" data-i18n="ui.tab.config">Configuration</button>
+          <button class="tab" data-tab="monitor" data-i18n="ui.tab.monitor">Monitor</button>
         </nav>
       </header>
 
       <section class="controls">
-        <label for="port-select">Port</label>
+        <label for="port-select" data-i18n="ui.port">Port</label>
         <select id="port-select"></select>
-        <button id="refresh-btn" class="ghost" title="Rafraîchir la liste">↻</button>
-        <button id="connect-btn" class="primary">Connecter</button>
-        <button id="leds-btn" class="ghost" title="Réafficher les couleurs des pads (après un passage par le mode Set du SmartPAD)">💡 Rafraîchir LED</button>
-        <span id="status" class="status status--off">Déconnecté</span>
+        <button id="refresh-btn" class="ghost" data-i18n-title="ui.refresh_ports" title="Refresh the list">↻</button>
+        <button id="connect-btn" class="primary" data-i18n="ui.connect">Connect</button>
+        <button id="leds-btn" class="ghost" data-i18n="ui.refresh_leds" data-i18n-title="ui.refresh_leds.title"
+          title="Redraw the pad colours (after the SmartPAD has been in Set mode)">💡 Refresh LEDs</button>
+        <span id="status" class="status status--off" data-i18n="ui.status.disconnected">Disconnected</span>
         <span class="grow"></span>
-        <label class="autostart" title="Lancer SmartPad Deck automatiquement au démarrage de Windows (réduit dans le tray)">
-          <input type="checkbox" id="autostart-cb" /> <span>Démarrer avec Windows</span>
+        <select id="lang-select" class="lang-select" data-i18n-title="ui.language.title" title="Interface language"></select>
+        <label class="autostart" data-i18n-title="ui.autostart.title"
+          title="Launch SmartPad Deck automatically when Windows starts (minimised to the tray)">
+          <input type="checkbox" id="autostart-cb" /> <span data-i18n="ui.autostart">Start with Windows</span>
         </label>
-        <button id="learn-global" class="ghost" title="Clique puis actionne un pad ou un knob">🎯 Apprendre</button>
+        <button id="learn-global" class="ghost" data-i18n="ui.learn" data-i18n-title="ui.learn.title"
+          title="Click, then press a pad or turn a knob">🎯 Learn</button>
       </section>
 
-      <!-- ===== Onglet Configuration ===== -->
+      <!-- ===== Configuration tab ===== -->
       <section id="tab-config" class="tab-panel">
         <div id="pick-banner" class="pick-banner hidden"></div>
         <div class="config-layout">
@@ -40,64 +50,65 @@
             <div class="deck">
               <div class="deck-corner"><span class="deck-brand">SmartPAD</span></div>
               <div id="knob-row" class="knob-row"></div>
-              <div class="deck-master" title="Master — en-tête de la colonne de scènes">Master</div>
+              <div class="deck-master" data-i18n-title="ui.master.title"
+                title="Master — header of the scene column">Master</div>
               <div id="bank-col" class="bank-col"></div>
               <div id="pad-grid" class="pad-grid"></div>
-              <div class="scene-col">
-                <button class="side-btn" title="Scène 1 — déclenche toute la ligne 1 de clips (mode Clip)">1</button>
-                <button class="side-btn" title="Scène 2 — déclenche toute la ligne 2 de clips">2</button>
-                <button class="side-btn" title="Scène 3 — déclenche toute la ligne 3 de clips">3</button>
-                <button class="side-btn" title="Scène 4 — déclenche toute la ligne 4 de clips">4</button>
-                <button class="side-btn" title="Scène 5 — déclenche toute la ligne 5 de clips">5</button>
-                <button class="side-btn" title="Scène 6 — déclenche toute la ligne 6 de clips">6</button>
-                <button class="side-btn" title="Scène 7 — déclenche toute la ligne 7 de clips">7</button>
-                <button class="side-btn" title="Scène 8 — déclenche toute la ligne 8 de clips">8</button>
-              </div>
+              <!-- Colonne de scènes : infobulles remplies par main.ts (numéro variable). -->
+              <div id="scene-col" class="scene-col"></div>
               <div class="bottom-row">
-                <button class="side-btn" title="Bank Select — monte d'une scène (navigation Ableton/FL)">↑</button>
-                <button class="side-btn" title="Bank Select — descend d'une scène">↓</button>
-                <button class="side-btn" title="Bank Select — piste précédente (gauche)">←</button>
-                <button class="side-btn" title="Bank Select — piste suivante (droite)">→</button>
-                <button class="side-btn side-btn--active" title="Clip — bascule Clip View / Track View. C'est le mode utilisé par SmartPad Deck.">Clip</button>
-                <button class="side-btn" title="Mode 1 — Drum Rack (pads = batterie), notes sur canal 2">M1</button>
-                <button class="side-btn" title="Mode 2 — Séquenceur (MUTE / SOLO / RECORD), notes sur canal 3">M2</button>
-                <button class="side-btn" title="Set — contrôleur de volume ; les LED des pads reflètent le volume">Set</button>
+                <button class="side-btn" data-i18n-title="ui.nav.up"
+                  title="Bank Select — one scene up (Ableton/FL navigation)">↑</button>
+                <button class="side-btn" data-i18n-title="ui.nav.down"
+                  title="Bank Select — one scene down">↓</button>
+                <button class="side-btn" data-i18n-title="ui.nav.left"
+                  title="Bank Select — previous track (left)">←</button>
+                <button class="side-btn" data-i18n-title="ui.nav.right"
+                  title="Bank Select — next track (right)">→</button>
+                <button class="side-btn side-btn--active" data-i18n-title="ui.mode.clip"
+                  title="Clip — toggles Clip View / Track View. This is the mode SmartPad Deck uses.">Clip</button>
+                <button class="side-btn" data-i18n-title="ui.mode.m1"
+                  title="Mode 1 — Drum Rack (pads = drums), notes on channel 2">M1</button>
+                <button class="side-btn" data-i18n-title="ui.mode.m2"
+                  title="Mode 2 — Sequencer (MUTE / SOLO / RECORD), notes on channel 3">M2</button>
+                <button class="side-btn" data-i18n-title="ui.mode.set"
+                  title="Set — volume controller; the pad LEDs show the levels">Set</button>
               </div>
             </div>
-            <p class="hint deck-hint">
-              Pads en <b>mode Clip</b> · Knobs : choisis une <b>banque</b> (gauche) puis clique un <b>knob</b> (haut).
-              Astuce : « 🎯 Apprendre » puis actionne un pad/knob pour le sélectionner directement.
+            <p class="hint deck-hint" data-i18n="ui.deck.hint">
+              Pads in Clip mode · Knobs: pick a bank (left), then click a knob (top).
+              Tip: hit « 🎯 Learn », then press a pad or turn a knob to select it directly.
             </p>
           </div>
 
           <aside id="editor" class="editor">
-            <p class="editor-empty">Sélectionne un pad ou un knob pour le configurer…</p>
+            <p class="editor-empty" data-i18n="editor.empty">Select a pad or a knob to configure it…</p>
           </aside>
         </div>
       </section>
 
-      <!-- ===== Onglet Moniteur ===== -->
+      <!-- ===== Monitor tab ===== -->
       <section id="tab-monitor" class="tab-panel hidden">
         <div class="monitor-bar">
-          <span id="counter" class="counter">0 message</span>
-          <button id="clear-btn" class="ghost">Effacer</button>
+          <span id="counter" class="counter">0</span>
+          <button id="clear-btn" class="ghost" data-i18n="monitor.clear">Clear</button>
         </div>
         <div class="log-wrap">
           <table class="log">
             <thead>
               <tr>
-                <th class="c-time">t (ms)</th>
-                <th class="c-raw">Brut (hex)</th>
-                <th class="c-type">Type</th>
-                <th class="c-ch">Canal</th>
-                <th class="c-d1">Note/CC</th>
-                <th class="c-d2">Vél./Val.</th>
+                <th class="c-time" data-i18n="monitor.col.time">t (ms)</th>
+                <th class="c-raw" data-i18n="monitor.col.raw">Raw (hex)</th>
+                <th class="c-type" data-i18n="monitor.col.type">Type</th>
+                <th class="c-ch" data-i18n="monitor.col.channel">Channel</th>
+                <th class="c-d1" data-i18n="monitor.col.data1">Note/CC</th>
+                <th class="c-d2" data-i18n="monitor.col.data2">Vel./Val.</th>
               </tr>
             </thead>
             <tbody id="log-body"></tbody>
           </table>
-          <p id="empty-hint" class="empty-hint">
-            Connecte le port « SmartPAD » puis actionne un pad ou un knob…
+          <p id="empty-hint" class="empty-hint" data-i18n="monitor.empty">
+            Connect the « SmartPAD » port, then press a pad or turn a knob…
           </p>
         </div>
       </section>

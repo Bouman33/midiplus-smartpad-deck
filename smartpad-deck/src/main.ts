@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { applyDom, getLocale, initLocale, LOCALES, setLocale, t, tMsg, type Locale } from "./i18n";
 
 // ===== Types (miroir des structs Rust) =====
 interface MidiEvent {
@@ -12,9 +13,14 @@ interface MidiEvent {
   data1: number | null;
   data2: number | null;
 }
+/** Message traduisible venu du backend (voir `src-tauri/src/msg.rs`). */
+interface Msg {
+  code: string;
+  params: string[];
+}
 interface ActionFired {
   label: string;
-  result: string;
+  result: Msg;
   ok: boolean;
 }
 // État de la connexion MIDI : le backend peut la changer seul (tray, démarrage auto).
@@ -68,39 +74,44 @@ interface Config {
 }
 
 // ===== Constantes UI =====
-const COLORS: { name: string | null; label: string; hex: string }[] = [
-  { name: null, label: "Éteint", hex: "#2c313d" },
-  { name: "rouge", label: "Rouge", hex: "#ff3b30" },
-  { name: "vert", label: "Vert", hex: "#37d67a" },
-  { name: "bleu", label: "Bleu", hex: "#3b82f6" },
-  { name: "violet", label: "Violet", hex: "#a855f7" },
-  { name: "cyan", label: "Cyan", hex: "#22d3ee" },
-  { name: "jaune", label: "Jaune", hex: "#eab308" },
-  { name: "blanc", label: "Blanc", hex: "#f5f5f5" },
+// Les libellés ne sont pas écrits ici mais désignés par une clé de catalogue
+// (voir src/locales/), pour que le changement de langue les reprenne tous.
+// `name` est en revanche la valeur stockée dans config.json : elle ne change
+// jamais, quelle que soit la langue.
+const COLORS: { name: string | null; key: string; hex: string }[] = [
+  { name: null, key: "color.off", hex: "#2c313d" },
+  { name: "rouge", key: "color.rouge", hex: "#ff3b30" },
+  { name: "vert", key: "color.vert", hex: "#37d67a" },
+  { name: "bleu", key: "color.bleu", hex: "#3b82f6" },
+  { name: "violet", key: "color.violet", hex: "#a855f7" },
+  { name: "cyan", key: "color.cyan", hex: "#22d3ee" },
+  { name: "jaune", key: "color.jaune", hex: "#eab308" },
+  { name: "blanc", key: "color.blanc", hex: "#f5f5f5" },
 ];
-const PAD_ACTION_TYPES: { v: string; label: string }[] = [
-  { v: "none", label: "Aucune" },
-  { v: "keystroke", label: "Raccourci clavier" },
-  { v: "launch_app", label: "Lancer une application" },
-  { v: "open_url", label: "Ouvrir une URL" },
-  { v: "open_folder", label: "Ouvrir un dossier (Explorateur)" },
-  { v: "open_file", label: "Ouvrir un fichier" },
-  { v: "volume_up", label: "Volume +" },
-  { v: "volume_down", label: "Volume −" },
-  { v: "volume_mute", label: "Sourdine (haut-parleurs)" },
-  { v: "mic_toggle", label: "Micro on/off" },
-  { v: "media_play_pause", label: "Média : Lecture/Pause" },
-  { v: "media_next", label: "Média : Suivant" },
-  { v: "media_prev", label: "Média : Précédent" },
+const PAD_ACTION_TYPES: { v: string; key: string }[] = [
+  { v: "none", key: "action.none" },
+  { v: "keystroke", key: "action.keystroke" },
+  { v: "launch_app", key: "action.launch_app" },
+  { v: "open_url", key: "action.open_url" },
+  { v: "open_folder", key: "action.open_folder" },
+  { v: "open_file", key: "action.open_file" },
+  { v: "volume_up", key: "action.volume_up" },
+  { v: "volume_down", key: "action.volume_down" },
+  { v: "volume_mute", key: "action.volume_mute" },
+  { v: "mic_toggle", key: "action.mic_toggle" },
+  { v: "media_play_pause", key: "action.media_play_pause" },
+  { v: "media_next", key: "action.media_next" },
+  { v: "media_prev", key: "action.media_prev" },
 ];
 // Fonctions possibles pour un knob (rotatif).
 const KNOB_KINDS = [
-  { v: "volume_master", label: "Volume général" },
-  { v: "app_volume", label: "Volume d'une application" },
-  { v: "mic_volume", label: "Volume du micro" },
-  { v: "scroll", label: "Défilement / Zoom" },
+  { v: "volume_master", key: "knob.volume_master" },
+  { v: "app_volume", key: "knob.app_volume" },
+  { v: "mic_volume", key: "knob.mic_volume" },
+  { v: "scroll", key: "knob.scroll" },
 ];
 // Banques d'encodeurs (colonne gauche du SmartPAD). CC knob = banque*16 + index.
+// Ce sont les sérigraphies de l'appareil : elles ne se traduisent pas.
 const BANKS = ["Volume", "Send A", "Send B", "Pan", "Control 1", "Control 2", "Control 3", "Control 4"];
 const MAX_ROWS = 500;
 
@@ -119,6 +130,8 @@ const knobSeen = new Set<number>(); // CC dont la valeur a été confirmée depu
 let pick: { mode: "move" | "copy"; pad: number } | null = null; // déplacement/copie en cours
 let learnMode = false;
 let connected = false;
+/** Dernier état reçu du backend, rejoué tel quel au changement de langue. */
+let lastStatus: MidiStatus = { connected: false, port: null, error: null };
 let count = 0;
 let unlistenConn: UnlistenFn | null = null;
 let unlistenMidi: UnlistenFn | null = null;
@@ -140,6 +153,8 @@ const emptyHint = $<HTMLParagraphElement>("#empty-hint");
 const counterEl = $<HTMLSpanElement>("#counter");
 const toasts = $<HTMLDivElement>("#toasts");
 const pickBanner = $<HTMLDivElement>("#pick-banner");
+const sceneCol = $<HTMLDivElement>("#scene-col");
+const langSelect = $<HTMLSelectElement>("#lang-select");
 
 // ===== Helpers config =====
 function padBinding(note: number): Binding | undefined {
@@ -165,6 +180,20 @@ function setupTabs(): void {
   });
 }
 
+// ===== Colonne de scènes (droite du deck) =====
+// Purement décorative — ces boutons du SmartPAD n'émettent aucun MIDI. Rendue
+// en JS parce que l'infobulle contient le numéro de la scène.
+function renderScenes(): void {
+  sceneCol.innerHTML = "";
+  for (let n = 1; n <= 8; n++) {
+    const btn = document.createElement("button");
+    btn.className = "side-btn";
+    btn.textContent = String(n);
+    btn.title = t("ui.scene.title", { n });
+    sceneCol.appendChild(btn);
+  }
+}
+
 // ===== Banques (colonne gauche) =====
 function renderBanks(): void {
   bankCol.innerHTML = "";
@@ -175,7 +204,7 @@ function renderBanks(): void {
     if (selectedBank === i) cls += " bank--selected"; // sélection dans l'app (anneau)
     btn.className = cls;
     btn.textContent = name;
-    btn.title = activeBankOnDevice === i ? `${name} — active sur le SmartPAD` : name;
+    btn.title = activeBankOnDevice === i ? t("ui.bank.active", { name }) : name;
     btn.addEventListener("click", () => {
       cancelPick();
       selectedBank = i;
@@ -226,9 +255,9 @@ function applyKnobValue(el: HTMLElement, value: number | undefined): void {
   el.title =
     `CC ${cc}${label ? ` — ${label}` : ""}\n` +
     (value === undefined
-      ? "Valeur inconnue — tourne le knob pour la découvrir"
-      : `Valeur : ${value} / 127 (${Math.round((value / 127) * 100)} %)` +
-        (stale ? "\nMémorisée d'une session précédente — à confirmer en tournant le knob" : ""));
+      ? t("knob.value.unknown")
+      : t("knob.value.known", { value, percent: Math.round((value / 127) * 100) }) +
+        (stale ? "\n" + t("knob.value.stale") : ""));
 }
 
 // Mémorise la valeur reçue d'un knob et bouge l'aiguille si ce knob est affiché.
@@ -335,28 +364,28 @@ function actionSummary(a: Action): string {
     case "open_file":
       return "📄 " + (a.path ?? "");
     case "volume_up":
-      return "Vol +";
+      return t("summary.volume_up");
     case "volume_down":
-      return "Vol −";
+      return t("summary.volume_down");
     case "volume_mute":
-      return "Mute";
+      return t("summary.volume_mute");
     case "mic_toggle":
-      return "🎙️ Micro on/off";
+      return t("summary.mic_toggle");
     case "volume_knob":
     case "volume_set":
-      return "Volume";
+      return t("summary.volume");
     case "app_volume":
       return "🎚️ " + (a.app ?? "app");
     case "mic_volume":
-      return "🎙️ Vol micro";
+      return t("summary.mic_volume");
     case "scroll":
-      return a.zoom ? "🔍 Zoom" : "🖱️ Défil.";
+      return a.zoom ? t("summary.zoom") : t("summary.scroll");
     case "media_play_pause":
-      return "⏯️ Play/Pause";
+      return t("summary.media_play_pause");
     case "media_next":
-      return "⏭️ Suivant";
+      return t("summary.media_next");
     case "media_prev":
-      return "⏮️ Précédent";
+      return t("summary.media_prev");
     default:
       return "";
   }
@@ -386,7 +415,7 @@ function selectKnob(cc: number): void {
 function renderEditor(): void {
   if (selectedPad !== null) return renderPadEditor(selectedPad);
   if (selectedKnob !== null) return renderKnobEditor(selectedKnob);
-  editor.innerHTML = `<p class="editor-empty">Sélectionne un pad ou un knob pour le configurer…</p>`;
+  editor.innerHTML = `<p class="editor-empty">${escapeHtml(t("editor.empty"))}</p>`;
 }
 
 function renderPadEditor(note: number): void {
@@ -396,32 +425,34 @@ function renderPadEditor(note: number): void {
   const type = b?.action.type ?? "none";
 
   const typeOptions = PAD_ACTION_TYPES.map(
-    (t) => `<option value="${t.v}" ${t.v === type ? "selected" : ""}>${t.label}</option>`
+    (a) => `<option value="${a.v}" ${a.v === type ? "selected" : ""}>${escapeHtml(t(a.key))}</option>`
   ).join("");
   const swatches = COLORS.map((c) => {
     const active = (b?.color ?? null) === c.name ? "swatch--active" : "";
     return `<button type="button" class="swatch ${active}" data-color="${c.name ?? ""}"
-              style="--sw:${c.hex}" title="${c.label}"></button>`;
+              style="--sw:${c.hex}" title="${escapeAttr(t(c.key))}"></button>`;
   }).join("");
 
   editor.innerHTML = `
     <div class="editor-head">
-      <h3>Pad ligne ${row + 1}, colonne ${col + 1} <span class="hint">(note ${note})</span></h3>
+      <h3>${escapeHtml(t("editor.pad.title", { row: row + 1, col: col + 1 }))}
+        <span class="hint">${escapeHtml(t("editor.pad.note", { note }))}</span></h3>
     </div>
-    <label class="field"><span>Libellé</span>
-      <input id="ed-label" type="text" value="${escapeAttr(b?.label ?? "")}" placeholder="Nom affiché sur le pad" /></label>
-    <label class="field"><span>Action</span>
+    <label class="field"><span>${escapeHtml(t("editor.label"))}</span>
+      <input id="ed-label" type="text" value="${escapeAttr(b?.label ?? "")}"
+        placeholder="${escapeAttr(t("editor.label.placeholder"))}" /></label>
+    <label class="field"><span>${escapeHtml(t("editor.action"))}</span>
       <select id="ed-type">${typeOptions}</select></label>
     <div id="ed-params">${paramsHtml(b?.action)}</div>
-    <div class="field"><span>Couleur LED</span>
+    <div class="field"><span>${escapeHtml(t("editor.led_color"))}</span>
       <div class="swatches">${swatches}</div></div>
     <div class="editor-actions">
-      <button id="ed-save" class="primary">Enregistrer</button>
-      ${b ? `<button id="ed-delete" class="danger">Supprimer</button>` : ""}
+      <button id="ed-save" class="primary">${escapeHtml(t("editor.save"))}</button>
+      ${b ? `<button id="ed-delete" class="danger">${escapeHtml(t("editor.delete"))}</button>` : ""}
     </div>
     <div class="editor-actions editor-actions--sub">
-      ${b ? `<button id="ed-move" class="ghost">↔ Déplacer vers…</button>` : ""}
-      <button id="ed-copy" class="ghost">⧉ Copier depuis…</button>
+      ${b ? `<button id="ed-move" class="ghost">${escapeHtml(t("editor.move"))}</button>` : ""}
+      <button id="ed-copy" class="ghost">${escapeHtml(t("editor.copy"))}</button>
     </div>`;
 
   wireParams();
@@ -460,33 +491,34 @@ function isAbsolute(a: Action | undefined): boolean {
   return a?.type === "volume_set" || a?.absolute === true;
 }
 function modeSelectHtml(absolute: boolean): string {
-  return `<label class="field"><span>Mode</span>
+  return `<label class="field"><span>${escapeHtml(t("editor.mode"))}</span>
     <select id="k-mode">
-      <option value="relative" ${!absolute ? "selected" : ""}>Relatif (part du niveau actuel)</option>
-      <option value="absolute" ${absolute ? "selected" : ""}>Absolu (position = niveau)</option>
+      <option value="relative" ${!absolute ? "selected" : ""}>${escapeHtml(t("editor.mode.relative"))}</option>
+      <option value="absolute" ${absolute ? "selected" : ""}>${escapeHtml(t("editor.mode.absolute"))}</option>
     </select></label>`;
 }
 function knobParamsHtml(kind: string, b: Binding | undefined): string {
   const absolute = isAbsolute(b?.action);
   switch (kind) {
     case "app_volume":
-      return `<label class="field"><span>Application (nom d'exe)</span>
-          <input id="k-app" list="k-app-list" value="${escapeAttr(b?.action.app ?? "")}" placeholder="ex. foobar2000.exe" />
+      return `<label class="field"><span>${escapeHtml(t("editor.knob.app"))}</span>
+          <input id="k-app" list="k-app-list" value="${escapeAttr(b?.action.app ?? "")}"
+            placeholder="${escapeAttr(t("editor.knob.app.placeholder"))}" />
           <datalist id="k-app-list"></datalist></label>
-        <p class="hint">Lance l'app (et joue un son) pour qu'elle apparaisse dans la liste déroulante.</p>
+        <p class="hint">${escapeHtml(t("editor.knob.app.hint"))}</p>
         ${modeSelectHtml(absolute)}`;
     case "mic_volume":
       return modeSelectHtml(absolute);
     case "scroll":
       return `<label class="field checkbox">
           <input type="checkbox" id="k-zoom" ${b?.action.zoom ? "checked" : ""} />
-          <span>Zoom (Ctrl + molette) au lieu du défilement</span></label>
-        <label class="field"><span>Mode</span>
+          <span>${escapeHtml(t("editor.zoom"))}</span></label>
+        <label class="field"><span>${escapeHtml(t("editor.mode"))}</span>
           <select id="k-mode">
-            <option value="relative" ${!absolute ? "selected" : ""}>Relatif (défile selon la rotation)</option>
-            <option value="absolute" ${absolute ? "selected" : ""}>Absolu / jog (défilement continu selon la position)</option>
+            <option value="relative" ${!absolute ? "selected" : ""}>${escapeHtml(t("editor.mode.scroll_relative"))}</option>
+            <option value="absolute" ${absolute ? "selected" : ""}>${escapeHtml(t("editor.mode.scroll_absolute"))}</option>
           </select></label>
-        <p class="hint">En mode jog : centre = arrêt ; plus tu tournes, plus ça défile vite, en continu (plus de limite de course).</p>`;
+        <p class="hint">${escapeHtml(t("editor.jog.hint"))}</p>`;
     default: // volume_master
       return modeSelectHtml(absolute);
   }
@@ -509,23 +541,26 @@ function renderKnobEditor(cc: number): void {
   const bankName = bank < BANKS.length ? BANKS[bank] : "?";
   const kind = b ? actionToKnobKind(b.action) : "volume_master";
   const kindOptions = KNOB_KINDS.map(
-    (k) => `<option value="${k.v}" ${k.v === kind ? "selected" : ""}>${k.label}</option>`
+    (k) => `<option value="${k.v}" ${k.v === kind ? "selected" : ""}>${escapeHtml(t(k.key))}</option>`
   ).join("");
 
   editor.innerHTML = `
     <div class="editor-head">
-      <h3>Knob ${knob + 1} <span class="hint">(${bankName} · CC ${cc})</span></h3>
+      <h3>${escapeHtml(t("editor.knob.title", { index: knob + 1 }))}
+        <span class="hint">${escapeHtml(t("editor.knob.subtitle", { bank: bankName, cc }))}</span></h3>
     </div>
-    <label class="field"><span>Libellé</span>
-      <input id="k-label" type="text" value="${escapeAttr(b?.label ?? "")}" placeholder="ex. Volume Teams" /></label>
-    <label class="field"><span>N° CC</span>
+    <label class="field"><span>${escapeHtml(t("editor.label"))}</span>
+      <input id="k-label" type="text" value="${escapeAttr(b?.label ?? "")}"
+        placeholder="${escapeAttr(t("editor.knob.label.placeholder"))}" /></label>
+    <label class="field"><span>${escapeHtml(t("editor.cc"))}</span>
       <input id="k-cc" type="number" min="0" max="127" value="${cc}" /></label>
-    <p class="hint">Astuce : « 🎯 Apprendre » en haut, puis tourne le knob pour capter son CC.</p>
-    <label class="field"><span>Fonction</span><select id="k-kind">${kindOptions}</select></label>
+    <p class="hint">${escapeHtml(t("editor.cc.hint"))}</p>
+    <label class="field"><span>${escapeHtml(t("editor.function"))}</span>
+      <select id="k-kind">${kindOptions}</select></label>
     <div id="k-params">${knobParamsHtml(kind, b)}</div>
     <div class="editor-actions">
-      <button id="k-save" class="primary">Enregistrer</button>
-      ${b ? `<button id="k-delete" class="danger">Supprimer</button>` : ""}
+      <button id="k-save" class="primary">${escapeHtml(t("editor.save"))}</button>
+      ${b ? `<button id="k-delete" class="danger">${escapeHtml(t("editor.delete"))}</button>` : ""}
     </div>`;
 
   if (kind === "app_volume") populateAppList();
@@ -541,33 +576,37 @@ function renderKnobEditor(cc: number): void {
 function paramsHtml(a: Action | undefined): string {
   switch (a?.type) {
     case "keystroke":
-      return `<label class="field"><span>Combinaison</span>
+      return `<label class="field"><span>${escapeHtml(t("editor.keys"))}</span>
         <input id="ed-keys" type="text" value="${escapeAttr((a.keys ?? []).join("+"))}"
-          placeholder="ex. Meta+Shift+S" /></label>
-        <p class="hint">Modificateurs : Meta (Windows), Ctrl, Shift, Alt. Séparés par « + ».</p>`;
+          placeholder="${escapeAttr(t("editor.keys.placeholder"))}" /></label>
+        <p class="hint">${escapeHtml(t("editor.keys.hint"))}</p>`;
     case "launch_app":
-      return `<label class="field"><span>Application (.exe)</span>
+      return `<label class="field"><span>${escapeHtml(t("editor.app_exe"))}</span>
         <div class="row-inline">
-          <input id="ed-path" type="text" value="${escapeAttr(a.path ?? "")}" placeholder="Choisis un exécutable…" />
-          <button type="button" class="ghost" id="browse-app">Parcourir…</button>
+          <input id="ed-path" type="text" value="${escapeAttr(a.path ?? "")}"
+            placeholder="${escapeAttr(t("editor.app_exe.placeholder"))}" />
+          <button type="button" class="ghost" id="browse-app">${escapeHtml(t("editor.browse"))}</button>
         </div></label>
-        <label class="field"><span>Arguments (optionnel)</span>
+        <label class="field"><span>${escapeHtml(t("editor.args"))}</span>
         <input id="ed-args" type="text" value="${escapeAttr((a.args ?? []).join(" "))}"
-          placeholder="séparés par des espaces" /></label>`;
+          placeholder="${escapeAttr(t("editor.args.placeholder"))}" /></label>`;
     case "open_url":
-      return `<label class="field"><span>URL</span>
-        <input id="ed-url" type="text" value="${escapeAttr(a.url ?? "")}" placeholder="https://exemple.com" /></label>`;
+      return `<label class="field"><span>${escapeHtml(t("editor.url"))}</span>
+        <input id="ed-url" type="text" value="${escapeAttr(a.url ?? "")}"
+          placeholder="${escapeAttr(t("editor.url.placeholder"))}" /></label>`;
     case "open_folder":
-      return `<label class="field"><span>Dossier</span>
+      return `<label class="field"><span>${escapeHtml(t("editor.folder"))}</span>
         <div class="row-inline">
-          <input id="ed-path" type="text" value="${escapeAttr(a.path ?? "")}" placeholder="Choisis un dossier…" />
-          <button type="button" class="ghost" id="browse-folder">Parcourir…</button>
+          <input id="ed-path" type="text" value="${escapeAttr(a.path ?? "")}"
+            placeholder="${escapeAttr(t("editor.folder.placeholder"))}" />
+          <button type="button" class="ghost" id="browse-folder">${escapeHtml(t("editor.browse"))}</button>
         </div></label>`;
     case "open_file":
-      return `<label class="field"><span>Fichier</span>
+      return `<label class="field"><span>${escapeHtml(t("editor.file"))}</span>
         <div class="row-inline">
-          <input id="ed-path" type="text" value="${escapeAttr(a.path ?? "")}" placeholder="Choisis un fichier…" />
-          <button type="button" class="ghost" id="browse-file">Parcourir…</button>
+          <input id="ed-path" type="text" value="${escapeAttr(a.path ?? "")}"
+            placeholder="${escapeAttr(t("editor.file.placeholder"))}" />
+          <button type="button" class="ghost" id="browse-file">${escapeHtml(t("editor.browse"))}</button>
         </div></label>`;
     default:
       return "";
@@ -579,7 +618,12 @@ function wireParams(): void {
     if (typeof v === "string") $<HTMLInputElement>("#ed-path").value = v;
   };
   document.querySelector("#browse-app")?.addEventListener("click", async () => {
-    setPath(await open({ multiple: false, filters: [{ name: "Exécutables", extensions: ["exe", "bat", "cmd"] }] }));
+    setPath(
+      await open({
+        multiple: false,
+        filters: [{ name: t("editor.executables"), extensions: ["exe", "bat", "cmd"] }],
+      })
+    );
   });
   document.querySelector("#browse-folder")?.addEventListener("click", async () => {
     setPath(await open({ directory: true }));
@@ -637,7 +681,7 @@ async function savePad(): Promise<void> {
   await persist();
   renderGrid();
   renderEditor();
-  showToastText("Pad enregistré", true);
+  showToastText(t("toast.pad_saved"), true);
 }
 
 async function deletePad(): Promise<void> {
@@ -656,7 +700,7 @@ async function deletePad(): Promise<void> {
 async function movePad(src: number, dest: number): Promise<void> {
   if (src === dest) return;
   if (padBinding(dest)) {
-    showToastText("Destination occupée — choisis un pad vide", false);
+    showToastText(t("toast.dest_occupied"), false);
     return;
   }
   const b = padBinding(src);
@@ -665,14 +709,14 @@ async function movePad(src: number, dest: number): Promise<void> {
   await persist();
   cancelPick();
   selectPad(dest);
-  showToastText(`Config déplacée vers note ${dest}`, true);
+  showToastText(t("toast.moved", { note: dest }), true);
 }
 
 /** Copie la config du pad `src` vers le pad `dest` (écrase la config de dest). */
 async function copyPad(src: number, dest: number): Promise<void> {
   const s = padBinding(src);
   if (!s) {
-    showToastText("Pad source vide — choisis un pad configuré", false);
+    showToastText(t("toast.source_empty"), false);
     return;
   }
   config.bindings = config.bindings.filter(
@@ -688,19 +732,19 @@ async function copyPad(src: number, dest: number): Promise<void> {
   await persist();
   cancelPick();
   selectPad(dest);
-  showToastText(`Config copiée depuis note ${src}`, true);
+  showToastText(t("toast.copied", { note: src }), true);
 }
 
 function startMove(): void {
   if (selectedPad === null || !padBinding(selectedPad)) return;
   pick = { mode: "move", pad: selectedPad };
-  showPickBanner("↔ Déplacement : clique un pad VIDE (ou glisse-dépose). Échap pour annuler.");
+  showPickBanner(t("pick.move"));
   renderGrid();
 }
 function startCopy(): void {
   if (selectedPad === null) return;
   pick = { mode: "copy", pad: selectedPad };
-  showPickBanner("⧉ Copie : clique le pad SOURCE à dupliquer. Échap pour annuler.");
+  showPickBanner(t("pick.copy"));
   renderGrid();
 }
 function resolvePick(clicked: number): void {
@@ -765,7 +809,7 @@ async function saveKnob(): Promise<void> {
   });
   await persist();
   selectKnob(newCc);
-  showToastText("Knob enregistré", true);
+  showToastText(t("toast.knob_saved"), true);
 }
 
 async function deleteKnob(cc: number): Promise<void> {
@@ -781,13 +825,13 @@ async function deleteKnob(cc: number): Promise<void> {
 function toggleLearn(): void {
   learnMode = !learnMode;
   const btn = $<HTMLButtonElement>("#learn-global");
-  btn.textContent = learnMode ? "⏳ Actionne un pad/knob…" : "🎯 Apprendre";
+  btn.textContent = learnMode ? t("ui.learn.waiting") : t("ui.learn");
   btn.classList.toggle("learning", learnMode);
 }
 function stopLearn(): void {
   learnMode = false;
   const btn = $<HTMLButtonElement>("#learn-global");
-  btn.textContent = "🎯 Apprendre";
+  btn.textContent = t("ui.learn");
   btn.classList.remove("learning");
 }
 
@@ -804,26 +848,31 @@ function appendRow(ev: MidiEvent): void {
   };
   tr.appendChild(cell(ev.timestamp_ms, "c-time"));
   tr.appendChild(cell(ev.raw, "c-raw"));
-  tr.appendChild(cell(ev.kind, "c-type"));
+  tr.appendChild(cell(t(`midi.${ev.kind}`), "c-type"));
   tr.appendChild(cell(ev.channel, "c-ch"));
   tr.appendChild(cell(ev.data1, "c-d1"));
   tr.appendChild(cell(ev.data2, "c-d2"));
   logBody.prepend(tr);
   while (logBody.childElementCount > MAX_ROWS) logBody.lastElementChild?.remove();
   count += 1;
-  counterEl.textContent = `${count} message${count > 1 ? "s" : ""}`;
+  renderCounter();
 }
+function renderCounter(): void {
+  counterEl.textContent = t(count > 1 ? "monitor.count_plural" : "monitor.count", { n: count });
+}
+// `kind` est un code stable émis par le backend (src-tauri/src/midi.rs) : la
+// logique ci-dessous ne dépend donc d'aucune langue.
 function rowClass(kind: string): string {
-  if (kind.startsWith("Note On") && !kind.includes("=Off")) return "row--noteon";
-  if (kind.startsWith("Note Off") || kind.includes("=Off")) return "row--noteoff";
-  if (kind.startsWith("Control Change")) return "row--cc";
+  if (kind === "note_on") return "row--noteon";
+  if (kind === "note_off" || kind === "note_on_zero") return "row--noteoff";
+  if (kind === "control_change") return "row--cc";
   return "row--other";
 }
 
 // Réception d'un message : apprentissage global éventuel + monitoring.
 function onMidi(ev: MidiEvent): void {
   // Détection de la banque active sur le SmartPAD via le CC d'un knob (CC = banque*16 + knob, knob 0-7).
-  if (ev.kind.startsWith("Control Change") && ev.data1 !== null) {
+  if (ev.kind === "control_change" && ev.data1 !== null) {
     const cc = ev.data1;
     const bank = Math.floor(cc / 16);
     if (cc % 16 < 8 && bank < BANKS.length && activeBankOnDevice !== bank) {
@@ -835,16 +884,16 @@ function onMidi(ev: MidiEvent): void {
   }
 
   if (learnMode && ev.data1 !== null) {
-    if (ev.kind.startsWith("Note On") && !ev.kind.includes("=Off")) {
+    if (ev.kind === "note_on") {
       stopLearn();
       selectPad(ev.data1);
-      showToastText(`Pad appris : note ${ev.data1}`, true);
+      showToastText(t("toast.pad_learned", { note: ev.data1 }), true);
       return;
     }
-    if (ev.kind.startsWith("Control Change")) {
+    if (ev.kind === "control_change") {
       stopLearn();
       selectKnob(ev.data1);
-      showToastText(`Knob appris : CC ${ev.data1}`, true);
+      showToastText(t("toast.knob_learned", { cc: ev.data1 }), true);
       return;
     }
   }
@@ -853,7 +902,11 @@ function onMidi(ev: MidiEvent): void {
 
 // ===== Toasts =====
 function showToast(a: ActionFired): void {
-  buildToast(a.label || "Action", a.result, a.ok);
+  // `a.label` est saisi par l'utilisateur : jamais traduit. `a.result` est un
+  // code venu du backend, qui l'est. Les échecs gardent leur préfixe « Erreur »
+  // en plus de la couleur du toast.
+  const detail = tMsg(a.result);
+  buildToast(a.label || t("toast.action"), a.ok ? detail : t("error.prefix", { 0: detail }), a.ok);
 }
 function showToastText(text: string, ok: boolean): void {
   buildToast(text, "", ok);
@@ -884,7 +937,7 @@ async function loadPorts(): Promise<void> {
     const smart = ports.findIndex((n) => n.toLowerCase().includes("smartpad"));
     if (smart >= 0) portSelect.value = String(smart);
   } catch (err) {
-    setStatus("error", `Erreur ports : ${err}`);
+    setStatus("error", t("error.ports", { err: String(err) }));
   }
 }
 function setStatus(kind: "on" | "off" | "error", text: string): void {
@@ -893,11 +946,11 @@ function setStatus(kind: "on" | "off" | "error", text: string): void {
 }
 async function connect(): Promise<void> {
   const portIndex = Number(portSelect.value);
-  if (Number.isNaN(portIndex)) return setStatus("error", "Aucun port sélectionné");
+  if (Number.isNaN(portIndex)) return setStatus("error", t("error.no_port_selected"));
   try {
     await invoke<string>("start_midi", { portIndex });
   } catch (err) {
-    setStatus("error", `${err}`);
+    setStatus("error", backendError(err));
   }
   // L'UI est mise à jour par l'événement "connection-changed" émis par le backend.
 }
@@ -905,19 +958,29 @@ async function disconnect(): Promise<void> {
   try {
     await invoke("stop_midi");
   } catch (err) {
-    setStatus("error", `${err}`);
+    setStatus("error", backendError(err));
   }
+}
+
+/**
+ * Rend lisible une erreur du backend. Les erreurs qui portent un code i18n
+ * (`error.*`) sont traduites ; les erreurs système (COM, midir) n'en ont pas et
+ * `t` les renvoie inchangées — voir la note dans i18n.ts.
+ */
+function backendError(err: unknown): string {
+  return t(String(err));
 }
 
 // Reflète l'état réel du backend : la connexion peut aussi venir du menu du
 // tray ou de la connexion automatique au démarrage.
 function applyConnection(status: MidiStatus): void {
   connected = status.connected;
-  connectBtn.textContent = connected ? "Déconnecter" : "Connecter";
+  lastStatus = status;
+  connectBtn.textContent = connected ? t("ui.disconnect") : t("ui.connect");
   connectBtn.classList.toggle("danger", connected);
-  if (status.error) setStatus("error", status.error);
-  else if (connected) setStatus("on", `Connecté — ${status.port ?? ""}`);
-  else setStatus("off", "Déconnecté");
+  if (status.error) setStatus("error", backendError(status.error));
+  else if (connected) setStatus("on", t("ui.status.connected", { port: status.port ?? "" }));
+  else setStatus("off", t("ui.status.disconnected"));
 
   // Changement d'état : les positions mémorisées restent affichées, mais
   // redeviennent « à confirmer » (le knob a pu être tourné hors ligne).
@@ -936,12 +999,12 @@ function applyConnection(status: MidiStatus): void {
 // Réaffiche les couleurs des pads : le SmartPAD éteint tout quand on passe par
 // le mode Set (barres de niveau des knobs) et ne les restaure pas en revenant en Clip.
 async function refreshLeds(): Promise<void> {
-  if (!connected) return showToastText("Connecte le SmartPAD d'abord", false);
+  if (!connected) return showToastText(t("toast.connect_first"), false);
   try {
     await invoke("apply_leds");
-    showToastText("LED rafraîchies", true);
+    showToastText(t("toast.leds_refreshed"), true);
   } catch (err) {
-    showToastText(`${err}`, false);
+    showToastText(backendError(err), false);
   }
 }
 
@@ -967,11 +1030,67 @@ async function setupAutostart(): Promise<void> {
     try {
       if (cb.checked) await enable();
       else await disable();
-      showToastText(cb.checked ? "Démarrage auto activé" : "Démarrage auto désactivé", true);
+      showToastText(t(cb.checked ? "toast.autostart_on" : "toast.autostart_off"), true);
     } catch (err) {
       cb.checked = !cb.checked; // revert
-      showToastText(`Autostart indisponible : ${err}`, false);
+      showToastText(t("error.autostart", { err: String(err) }), false);
     }
+  });
+}
+
+// ===== Langue =====
+/**
+ * Envoie au backend les libellés du menu du tray, déjà traduits.
+ *
+ * Le Rust ne connaît aucune langue : c'est le webview, seul détenteur du
+ * catalogue, qui les lui fournit. `{port}` et `{error}` restent en place, le
+ * backend étant seul à connaître ces valeurs au moment d'afficher l'infobulle.
+ */
+async function pushTrayLabels(): Promise<void> {
+  try {
+    await invoke("set_tray_labels", {
+      labels: {
+        connect: t("tray.connect"),
+        disconnect: t("tray.disconnect"),
+        refresh_leds: t("tray.refresh_leds"),
+        show: t("tray.show"),
+        hide: t("tray.hide"),
+        quit: t("tray.quit"),
+        tooltip_connected: t("tray.tooltip.connected"),
+        tooltip_asleep: t("tray.tooltip.asleep"),
+        tooltip_disconnected: t("tray.tooltip.disconnected"),
+        tooltip_error: t("tray.tooltip.error"),
+      },
+    });
+  } catch {
+    /* tray indisponible (mode dev sans tray) : sans conséquence */
+  }
+}
+
+/** Réaffiche toute l'interface dans la langue courante, sans redémarrage. */
+function applyLanguage(): void {
+  applyDom(); // textes statiques du HTML
+  renderScenes();
+  renderBanks();
+  renderKnobRow();
+  renderGrid();
+  renderEditor();
+  renderCounter();
+  applyConnection(lastStatus); // bouton Connecter, badge d'état
+  // Le bouton d'apprentissage a deux états : on rétablit le bon.
+  const learnBtn = $<HTMLButtonElement>("#learn-global");
+  learnBtn.textContent = learnMode ? t("ui.learn.waiting") : t("ui.learn");
+  if (pick) showPickBanner(t(pick.mode === "move" ? "pick.move" : "pick.copy"));
+  pushTrayLabels();
+}
+
+function setupLanguageSelect(): void {
+  langSelect.innerHTML = LOCALES.map(
+    (l) => `<option value="${l.code}" ${l.code === getLocale() ? "selected" : ""}>${l.label}</option>`
+  ).join("");
+  langSelect.addEventListener("change", () => {
+    setLocale(langSelect.value as Locale);
+    applyLanguage();
   });
 }
 
@@ -994,11 +1113,18 @@ document.addEventListener("keydown", (e) => {
 $("#clear-btn").addEventListener("click", () => {
   logBody.innerHTML = "";
   count = 0;
-  counterEl.textContent = "0 message";
+  renderCounter();
   emptyHint.style.display = "";
 });
 
 window.addEventListener("DOMContentLoaded", async () => {
+  // La langue d'abord : tout le rendu qui suit en dépend.
+  initLocale();
+  applyDom();
+  setupLanguageSelect();
+  pushTrayLabels();
+  renderScenes();
+  renderCounter();
   setupTabs();
   loadKnobValues();
   await setupEvents();
