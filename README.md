@@ -51,7 +51,8 @@ generic MIDI translator, this is for you. Even if you own different hardware, th
 
 ### The rest
 
-- **Colour LED feedback** — 8 colours per pad, with a live preview while you edit.
+- **Colour LED feedback** — 8 colours per pad, with a live preview while you edit. The app
+  manages the grid on its own; see [LED behaviour](#led-behaviour) for what it does and why.
 - **MIDI learn** — hit 🎯, then touch a pad or turn a knob to select it.
 - **Drag and drop** pads to rearrange your layout; copy a pad to another slot.
 - **8 knob banks** (Volume, Send A/B, Pan, Control 1-4) = 64 addressable knob mappings.
@@ -62,6 +63,35 @@ generic MIDI translator, this is for you. Even if you own different hardware, th
 - **MIDI monitor tab** — a live hex dump, which is what you will want when reporting a bug.
 - **English and French interface**, picked automatically from your system language and
   switchable at any time — see [Translating](#translating).
+
+## LED behaviour
+
+Two things happen to the grid without you asking, both of them deliberate. They are worth
+knowing about, because either one looks like a malfunction the first time you see it.
+
+**The colours are re-sent every 3 seconds.** Putting the SmartPAD into **Set** mode clears the
+whole grid, and coming back to **Clip** does not restore it — and since the mode buttons send
+no MIDI at all, there is no event to react to. So the app simply re-sends the "on" messages for
+configured pads on a timer. It is a no-op when the display is already correct, and the device
+ignores it while in Set mode. A colour preview in the editor suspends this for 30 seconds, so
+that the preview is not overwritten while you are choosing.
+
+**The grid switches off after 10 minutes without a single MIDI message.** This is a sleep mode,
+not a disconnection:
+
+- **Your pads keep working.** Press any pad and its action fires as usual — and that very
+  message wakes the grid back up, restoring every colour.
+- The tray tooltip says so explicitly, showing `· LEDs asleep` next to the port name.
+- Connecting, saving your configuration, or hitting **💡 Refresh LEDs** also wakes it up.
+
+This is safe to rely on because the SmartPAD is completely silent when idle — no MIDI Clock, no
+Active Sensing (see [`midi-probe/capture.log`](midi-probe/capture.log)). "Nothing received"
+therefore genuinely means "nobody is using it".
+
+Both delays are constants at the top of
+[`smartpad-deck/src-tauri/src/lib.rs`](smartpad-deck/src-tauri/src/lib.rs) —
+`LED_IDLE_TIMEOUT` and `LED_REFRESH_PERIOD` — if you would rather have a different timing, or
+no sleep at all.
 
 ## Requirements
 
